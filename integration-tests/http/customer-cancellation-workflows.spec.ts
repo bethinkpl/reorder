@@ -297,48 +297,81 @@ medusaIntegrationTestRunner({
         expect(updatedSubscription.skip_next_cycle).toEqual(false)
       })
 
-      it("refuses to cancel while a dunning retry is in flight", async () => {
-        const container = getContainer()
-        const subscriptionModule =
-          container.resolve<SubscriptionModuleService>(SUBSCRIPTION_MODULE)
+      it.each([
+        {
+          charge: "a renewal charge awaits its payment",
+          subscriptionStatus: SubscriptionStatus.ACTIVE,
+          renewalStatus: RenewalCycleStatus.AWAITING_PAYMENT,
+          dunningStatus: null,
+        },
+        {
+          charge: "a renewal charge is processing",
+          subscriptionStatus: SubscriptionStatus.ACTIVE,
+          renewalStatus: RenewalCycleStatus.PROCESSING,
+          dunningStatus: null,
+        },
+        {
+          charge: "a dunning retry is in flight",
+          subscriptionStatus: SubscriptionStatus.PAST_DUE,
+          renewalStatus: RenewalCycleStatus.FAILED,
+          dunningStatus: DunningCaseStatus.RETRYING,
+        },
+        {
+          charge: "a dunning retry awaits its payment",
+          subscriptionStatus: SubscriptionStatus.PAST_DUE,
+          renewalStatus: RenewalCycleStatus.FAILED,
+          dunningStatus: DunningCaseStatus.AWAITING_PAYMENT,
+        },
+      ])(
+        "refuses to cancel while $charge",
+        async ({ charge, subscriptionStatus, renewalStatus, dunningStatus }) => {
+          const container = getContainer()
+          const subscriptionModule =
+            container.resolve<SubscriptionModuleService>(SUBSCRIPTION_MODULE)
+          const dunningModule =
+            container.resolve<DunningModuleService>(DUNNING_MODULE)
 
-        const subscription = await createSubscriptionSeed(container, {
-          reference: "SUB-CUST-CANCEL-005",
-          status: SubscriptionStatus.PAST_DUE,
-          customer_id: CUSTOMER_ID,
-          next_renewal_at: daysFromNow(-3),
-        })
-        const renewal = await createRenewalCycleSeed(container, {
-          subscription_id: subscription.id,
-          status: RenewalCycleStatus.FAILED,
-          scheduled_for: daysFromNow(-3),
-        })
-        await createDunningCaseSeed(container, {
-          subscription_id: subscription.id,
-          renewal_cycle_id: renewal.id,
-          status: DunningCaseStatus.RETRYING,
-        })
-
-        await expect(
-          cancelSubscriptionByCustomerWorkflow(container).run({
-            input: {
-              subscription_id: subscription.id,
-              reason: "Please cancel",
-              triggered_by: CUSTOMER_ID,
-            },
+          const subscription = await createSubscriptionSeed(container, {
+            reference: `SUB-CUST-CANCEL-005-${charge.replace(/\W+/g, "-")}`,
+            status: subscriptionStatus,
+            customer_id: CUSTOMER_ID,
+            next_renewal_at: daysFromNow(-3),
           })
-        ).rejects.toMatchObject({
-          message: expect.stringContaining("retry is in flight"),
-        })
+          const renewal = await createRenewalCycleSeed(container, {
+            subscription_id: subscription.id,
+            status: renewalStatus,
+            scheduled_for: daysFromNow(-3),
+          })
+          const dunningCase = dunningStatus
+            ? await createDunningCaseSeed(container, {
+                subscription_id: subscription.id,
+                renewal_cycle_id: renewal.id,
+                status: dunningStatus,
+              })
+            : null
 
-        const untouchedSubscription =
-          await subscriptionModule.retrieveSubscription(subscription.id)
+          await expect(
+            cancelSubscriptionByCustomerWorkflow(container).run({
+              input: {
+                subscription_id: subscription.id,
+                reason: "Please cancel",
+                triggered_by: CUSTOMER_ID,
+              },
+            })
+          ).rejects.toMatchObject({ code: "renewal_payment_in_progress" })
 
-        expect(untouchedSubscription.status).toEqual(
-          SubscriptionStatus.PAST_DUE
-        )
-        expect(untouchedSubscription.cancelled_at).toBeNull()
-      })
+          const untouchedSubscription =
+            await subscriptionModule.retrieveSubscription(subscription.id)
+
+          expect(untouchedSubscription.status).toEqual(subscriptionStatus)
+          expect(untouchedSubscription.cancelled_at).toBeNull()
+          if (dunningCase) {
+            expect(
+              (await dunningModule.retrieveDunningCase(dunningCase.id)).status
+            ).toEqual(dunningStatus)
+          }
+        }
+      )
 
       it("waits for a concurrent retry to release its case before closing it", async () => {
         const container = getContainer()

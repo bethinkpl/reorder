@@ -326,7 +326,7 @@ When the provider answers `authorizePaymentSession` with `null`, the run keeps t
 - a run that submitted its charge is never marked failed by compensation
 - a cycle is refused while another cycle of the subscription is in flight, and while the subscription has an active dunning case
 - a cycle ended by a terminal subscription is written `failed`, which is what a host releasing credits applied by `applyRenewalCredits` should react to
-- pause, resume, skip and plan change take the same lock without waiting and are refused while a charge is in flight, because settling resets `skip_next_cycle` and clears a plan change the cycle applied; a cancellation takes it too, waiting up to 5 seconds
+- pause, resume, skip and plan change take the same lock without waiting and are refused while a charge is in flight, because settling resets `skip_next_cycle` and clears a plan change the cycle applied; a cancellation takes it too, waiting up to 5 seconds, and the customer's cancellation is then refused while a charge is in flight
 
 ## 7. Scheduled Processing
 

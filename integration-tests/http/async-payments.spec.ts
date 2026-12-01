@@ -25,7 +25,6 @@ import { LatePaymentCapturedReason, SubscriptionEvents } from "../../src/modules
 import type SubscriptionModuleService from "../../src/modules/subscription/service"
 import { SubscriptionStatus } from "../../src/modules/subscription/types"
 import {
-  cancelSubscriptionByCustomerWorkflow,
   cancelSubscriptionWorkflow,
   ensureNextRenewalCycleWorkflow,
   forceRenewalCycleWorkflow,
@@ -116,6 +115,17 @@ medusaIntegrationTestRunner({
     const cancellations = () => getContainer().resolve<CancellationModuleService>(CANCELLATION_MODULE)
 
     let admin: { headers: Record<string, string> }
+
+    // A customer can't cancel while a charge is in flight; an admin can, and closing the case as the
+    // account erasure does leaves its charge in flight.
+    const endWithChargeInFlight = async (subscriptionId: string, dunningCaseId: string) => {
+      await api.post(`/admin/subscriptions/${subscriptionId}/cancel`, { reason: "Cannot pay" }, admin)
+      await dunning().updateDunningCases({
+        id: dunningCaseId,
+        status: DunningCaseStatus.UNRECOVERED,
+        closed_at: new Date(),
+      })
+    }
 
     beforeAll(async () => {
       admin = { headers: await createAdminAuthHeaders(getContainer()) }
@@ -694,15 +704,13 @@ medusaIntegrationTestRunner({
 
       it.each([
         {
-          name: "reports once for a refund the capture of a dunning charge whose case the customer's cancellation closed",
+          name: "reports once for a refund the capture of a dunning charge whose case was closed while it was in flight",
           alerts: 0,
           arrange: async (container: MedusaContainer) => {
             const { subscription, order, cycle, dunningCase, attempt, session } =
               await seedParkedDunningCase(container, "SUB-ASYNC-LATE-DUNNING")
 
-            await cancelSubscriptionByCustomerWorkflow(container).run({
-              input: { subscription_id: subscription.id, reason: "Cannot pay", triggered_by: subscription.customer_id },
-            })
+            await endWithChargeInFlight(subscription.id, dunningCase.id)
 
             const capture = await captureOnOrder(container, order.id, session.id)
             const refs = { subscription_id: subscription.id, order_id: order.id, renewal_cycle_id: cycle.id }
@@ -999,9 +1007,7 @@ medusaIntegrationTestRunner({
             const { subscription, dunningCase, attempt } = await seedParkedDunningCase(container, "SUB-SWEEP-CLOSED")
             const read = () => readDunningState(container, dunningCase.id)
 
-            await cancelSubscriptionByCustomerWorkflow(container).run({
-              input: { subscription_id: subscription.id, reason: "Cannot pay", triggered_by: subscription.customer_id },
-            })
+            await endWithChargeInFlight(subscription.id, dunningCase.id)
             expect(await sweep(after(attempt, 11 * MINUTE_MS))).toMatchObject(swept(1))
             expect(await read()).toMatchObject({ dunningCase: { status: DunningCaseStatus.UNRECOVERED }, attempts: [{ status: DunningAttemptStatus.PROCESSING }] })
             expect(await sweep(after(attempt, 97 * HOUR_MS))).toMatchObject(swept(1))

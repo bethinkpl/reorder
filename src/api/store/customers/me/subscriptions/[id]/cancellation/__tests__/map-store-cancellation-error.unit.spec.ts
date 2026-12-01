@@ -32,6 +32,19 @@ describe("mapStoreCancellationError", () => {
     expect(mapped.message).not.toContain("dc_123")
   })
 
+  it("answers a renewal payment in progress with its code, without the subscription id", () => {
+    const mapped = mapStoreCancellationError(
+      new MedusaError(
+        MedusaError.Types.CONFLICT,
+        "Subscription 'sub_123' can't be changed while a renewal payment is in progress",
+        "renewal_payment_in_progress"
+      )
+    )
+
+    expect(mapped).toMatchObject({ status: 409, code: "renewal_payment_in_progress" })
+    expect(mapped.message).not.toContain("sub_123")
+  })
+
   it("keeps a not-found as a 404", () => {
     const mapped = mapStoreCancellationError(
       cancellationErrors.notFound("CancellationCase", "cc_123")

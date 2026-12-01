@@ -6,6 +6,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import type { PostStoreStartCancellationSchemaType } from "../../validators"
 import { cancelSubscriptionByCustomerWorkflow } from "../../../../../../../workflows"
 import { SubscriptionStatus } from "../../../../../../../modules/subscription/types"
+import { RENEWAL_PAYMENT_IN_PROGRESS } from "../../../../../../../workflows/utils/assert-no-charge-in-flight"
 import {
   getOwnedSubscriptionForAction,
   getStoreSubscriptionDetailResponse,
@@ -33,7 +34,14 @@ function getNestedMessage(value: unknown): string | null {
   return null
 }
 
-export function mapStoreCancellationError(error: unknown) {
+type StoreCancellationError = {
+  status: number
+  type: string
+  message: string
+  code?: string
+}
+
+export function mapStoreCancellationError(error: unknown): StoreCancellationError {
   const errorCause =
     error instanceof Error ? (error as Error & { cause?: unknown }).cause : null
   const medusaError =
@@ -48,6 +56,16 @@ export function mapStoreCancellationError(error: unknown) {
       [MedusaError.Types.NOT_FOUND]: 404,
       [MedusaError.Types.INVALID_DATA]: 400,
       [MedusaError.Types.CONFLICT]: 409,
+    }
+
+    if (medusaError.code === RENEWAL_PAYMENT_IN_PROGRESS) {
+      return {
+        status: 409,
+        type: medusaError.type,
+        code: RENEWAL_PAYMENT_IN_PROGRESS,
+        message:
+          "A renewal payment is in progress. Please try again once it has been settled.",
+      }
     }
 
     if (medusaError.type === MedusaError.Types.CONFLICT) {
@@ -135,6 +153,7 @@ export const POST = async (
       if (currentSubscription.status !== SubscriptionStatus.CANCELLED) {
         return res.status(mapped.status).json({
           type: mapped.type,
+          ...(mapped.code && { code: mapped.code }),
           message: mapped.message,
         })
       }

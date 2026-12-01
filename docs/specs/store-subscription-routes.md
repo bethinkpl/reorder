@@ -52,7 +52,7 @@ Current pricing semantics:
 - `resume`
   - optional body
   - returns updated status summary
-- `pause`, `resume`, `skip-next-delivery`, `change-frequency` and `swap-product` answer `409 { type: "conflict", code: "renewal_payment_in_progress", message }` while a renewal or dunning charge of the subscription waits for the payment provider, or a renewal run is charging it; the customer can retry once it has settled or failed
+- `pause`, `resume`, `skip-next-delivery`, `change-frequency`, `swap-product` and `cancellation` answer `409 { type: "conflict", code: "renewal_payment_in_progress", message }` while a renewal or dunning charge of the subscription waits for the payment provider, or a renewal run is charging it; the customer can retry once it has settled or failed
 - `skip-next-delivery`
   - optional body
   - returns unchanged technical `next_renewal_at`

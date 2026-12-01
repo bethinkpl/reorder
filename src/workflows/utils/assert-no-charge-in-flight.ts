@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
+import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { DUNNING_MODULE } from "../../modules/dunning"
 import type DunningModuleService from "../../modules/dunning/service"
 import { CHARGE_IN_FLIGHT_DUNNING_CASE_STATUSES } from "../../modules/dunning/types"
@@ -43,6 +44,18 @@ async function assertNoChargeInFlight(
     throw chargeInFlight(subscription_id)
   }
 }
+
+/**
+ * For a workflow that already holds the subscription's renewal lock, which `withNoChargeInFlight`
+ * would take again and refuse.
+ */
+export const assertNoChargeInFlightStep = createStep(
+  "assert-no-charge-in-flight",
+  async ({ subscription_id }: { subscription_id: string }, { container }) => {
+    await assertNoChargeInFlight(container, subscription_id)
+    return new StepResponse(undefined)
+  }
+)
 
 /**
  * Runs `write` under the subscription's renewal lock once no charge is in flight. A held lock is a

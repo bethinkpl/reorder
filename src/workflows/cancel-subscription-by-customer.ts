@@ -15,6 +15,7 @@ import {
 } from "./steps/shared-cancellation-log"
 import { startCancellationCaseStep } from "./steps/start-cancellation-case"
 import { renewalSubscriptionLockKey } from "../modules/renewal/utils/lock-key"
+import { assertNoChargeInFlightStep } from "./utils/assert-no-charge-in-flight"
 
 const CUSTOMER_ENTRY_SOURCE = "customer_self_service" as const
 const CUSTOMER_LOG_SOURCE = "storefront" as const
@@ -54,6 +55,8 @@ export const cancelSubscriptionByCustomerWorkflow = createWorkflow(
     }).config({
       name: "acquire-customer-cancellation-renewal-lock",
     })
+
+    assertNoChargeInFlightStep({ subscription_id: input.subscription_id })
 
     const closeDunningInput = transform({ input }, function ({ input }) {
       return {

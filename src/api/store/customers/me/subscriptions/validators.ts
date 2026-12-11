@@ -26,6 +26,15 @@ export type PostStorePauseSubscriptionSchemaType = z.infer<
   typeof PostStorePauseSubscriptionSchema
 >
 
+export const PostStoreScheduleSubscriptionEndSchema = z.object({
+  planned_end_at: z.string().datetime().nullable(),
+  reason: z.string().trim().min(1).max(500).optional(),
+})
+
+export type PostStoreScheduleSubscriptionEndSchemaType = z.infer<
+  typeof PostStoreScheduleSubscriptionEndSchema
+>
+
 export const PostStoreResumeSubscriptionSchema = z.object({
   resume_at: optionalDateTime,
   preserve_billing_anchor: z.boolean().optional(),

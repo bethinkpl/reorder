@@ -16,7 +16,10 @@ import {
   SubscriptionDiscountType,
 } from "../../../admin/types/subscription"
 import { type SubscriptionQueryType, SubscriptionStatus } from "../types"
-import { getEffectiveNextRenewalAt } from "./effective-next-renewal"
+import {
+  getEffectiveNextRenewalAtBeforePlannedEnd,
+  projectPlannedEnd,
+} from "./planned-end"
 import { subscriptionErrors } from "./errors"
 import { FrequencyInterval } from "../../../common/types/frequency-interval"
 
@@ -93,6 +96,7 @@ type SubscriptionOrderLinkRecord = {
     frequency_interval?: "day" | "week" | "month" | "year" | null
     frequency_value?: number | null
     next_renewal_at?: string | null
+    planned_end_at?: string | null
     skip_next_cycle?: boolean | null
     pricing_snapshot?: {
       discount_type?: "percentage" | "fixed"
@@ -134,6 +138,7 @@ const listFields = [
   "last_renewal_at",
   "paused_at",
   "cancelled_at",
+  "planned_end_at",
   "skip_next_cycle",
   "is_trial",
   "trial_ends_at",
@@ -256,13 +261,23 @@ function mapListItem(record: SubscriptionQueryType): SubscriptionAdminListItem {
     frequency,
     next_renewal_at: record.next_renewal_at ?? null,
     effective_next_renewal_at:
-      getEffectiveNextRenewalAt({
+      getEffectiveNextRenewalAtBeforePlannedEnd({
         next_renewal_at: record.next_renewal_at,
         skip_next_cycle: record.skip_next_cycle,
         frequency_interval:
           record.frequency_interval as FrequencyInterval,
         frequency_value: record.frequency_value,
+        planned_end_at: record.planned_end_at,
       })?.toISOString() ?? null,
+    planned_end_at: record.planned_end_at ?? null,
+    planned_end: projectPlannedEnd({
+      status: record.status,
+      planned_end_at: record.planned_end_at,
+      next_renewal_at: record.next_renewal_at,
+      skip_next_cycle: record.skip_next_cycle,
+      frequency_interval: record.frequency_interval as FrequencyInterval,
+      frequency_value: record.frequency_value,
+    }),
     trial: {
       is_trial: record.is_trial,
       trial_ends_at: record.trial_ends_at ?? null,
@@ -354,12 +369,13 @@ function mapOrderSubscriptionSummary(
       discount: mapDiscount(record.pricing_snapshot ?? null),
       next_renewal_at: record.next_renewal_at ?? null,
       effective_next_renewal_at:
-        getEffectiveNextRenewalAt({
+        getEffectiveNextRenewalAtBeforePlannedEnd({
           next_renewal_at: record.next_renewal_at ?? null,
           skip_next_cycle: Boolean(record.skip_next_cycle),
           frequency_interval:
             record.frequency_interval as FrequencyInterval,
           frequency_value: record.frequency_value,
+          planned_end_at: record.planned_end_at ?? null,
         })?.toISOString() ?? null,
     },
   }
@@ -691,6 +707,7 @@ export async function getAdminOrderSubscriptionSummary(
       "subscription.frequency_interval",
       "subscription.frequency_value",
       "subscription.next_renewal_at",
+      "subscription.planned_end_at",
       "subscription.skip_next_cycle",
       "subscription.pricing_snapshot",
       "order.id",

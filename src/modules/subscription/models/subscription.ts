@@ -23,6 +23,7 @@ const Subscription = model
     paused_at: model.dateTime().nullable(),
     cancelled_at: model.dateTime().nullable(),
     cancel_effective_at: model.dateTime().nullable(),
+    planned_end_at: model.dateTime().nullable(),
     skip_next_cycle: model.boolean().default(false),
     is_trial: model.boolean().default(false),
     trial_ends_at: model.dateTime().nullable(),
@@ -63,6 +64,9 @@ const Subscription = model
     },
     {
       on: ["skip_next_cycle"],
+    },
+    {
+      on: ["planned_end_at"],
     },
   ])
 

@@ -52,6 +52,9 @@ const domainPresetOptions = [
       "subscription.canceled",
       "subscription.plan_change_scheduled",
       "subscription.shipping_address_updated",
+      "subscription.end_scheduled",
+      "subscription.end_cleared",
+      "subscription.ended",
     ],
   },
   {
@@ -914,6 +917,7 @@ function getEventColor(value: string) {
     case "renewal.failed":
     case "dunning.unrecovered":
     case "subscription.canceled":
+    case "subscription.ended":
     case "cancellation.finalized":
       return "red"
     case "renewal.succeeded":
@@ -926,6 +930,7 @@ function getEventColor(value: string) {
       return "orange"
     case "subscription.paused":
     case "subscription.plan_change_scheduled":
+    case "subscription.end_scheduled":
       return "blue"
     default:
       return "grey"

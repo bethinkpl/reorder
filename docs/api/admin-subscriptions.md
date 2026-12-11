@@ -126,6 +126,8 @@ Shape:
       },
       "next_renewal_at": "2026-04-15T10:00:00.000Z",
       "effective_next_renewal_at": "2026-04-15T10:00:00.000Z",
+      "planned_end_at": null,
+      "planned_end": null,
       "trial": {
         "is_trial": false,
         "trial_ends_at": null
@@ -433,6 +435,64 @@ Response:
   Subscription does not exist.
 - `409 conflict`
   Subscription cannot be cancelled from its current state.
+
+## 5.1 Schedule Subscription End
+
+### Endpoint
+
+- Method: `POST`
+- Path: `/admin/subscriptions/:id/schedule-end`
+- Store counterpart for the subscription's owner: `POST /store/customers/me/subscriptions/:id/schedule-end`, same body and rules, returns the store detail payload.
+
+### Purpose
+
+Sets or clears `planned_end_at`, the moment after which the subscription no longer renews.
+
+- A renewal scheduled before `planned_end_at` is still charged, even when it is processed after that moment.
+- A renewal scheduled on or after `planned_end_at` is never created or charged.
+- Once `planned_end_at` has passed and every renewal scheduled before it has settled, the `process-planned-subscription-ends` job (hourly) cancels the subscription with `cancel_effective_at` set to the end of the last paid period, and logs `subscription.ended`. Access already granted stays.
+- Until then the date can be moved or cleared.
+
+### Request Body
+
+```json
+{
+  "planned_end_at": "2027-06-29T22:00:00.000Z",
+  "reason": "Stops after the June exam"
+}
+```
+
+Validation:
+- `planned_end_at: string | null` (ISO datetime; `null` clears the planned end)
+- `reason?: string` (1–500 characters)
+
+Rules:
+- The subscription must be `active`, `past_due` or `paused`.
+- `planned_end_at` must be in the future and at most 10 years ahead.
+- Sending the current value again changes nothing and logs nothing.
+
+### Success Response
+
+Status:
+- `200 OK`
+
+Response:
+- full `SubscriptionAdminDetailResponse`, with:
+  - `planned_end_at`
+  - `planned_end: { planned_end_at, last_charge_at, access_ends_at } | null`, a projection from `next_renewal_at` and the cadence. It is `null` without a planned end or once the subscription has ended; `last_charge_at` and `access_ends_at` are `null` while the subscription is paused.
+  - `effective_next_renewal_at: null` when the planned end blocks the next renewal
+
+Activity log:
+- `subscription.end_scheduled` or `subscription.end_cleared`, with `metadata.source` set to `admin` or `store`
+
+### Common Errors
+
+- `400 invalid_data`
+  Invalid body, a past `planned_end_at`, or one more than 10 years ahead.
+- `404 not_found`
+  Subscription does not exist (store route: or belongs to another customer).
+- `409 conflict`
+  Subscription is not `active`, `past_due` or `paused`, or a renewal or dunning charge is in flight (`renewal_payment_in_progress`).
 
 ## 6. Schedule Plan Change
 

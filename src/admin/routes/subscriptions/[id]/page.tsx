@@ -22,6 +22,7 @@ import {
   usePrompt,
 } from "@medusajs/ui"
 import {
+  Calendar,
   DescendingSorting,
   EllipsisHorizontal,
   Pause,
@@ -98,6 +99,9 @@ const activityLogDomainFilterOptions = [
       "subscription.plan_change_scheduled",
       "subscription.shipping_address_updated",
       "subscription.next_delivery_skipped",
+      "subscription.end_scheduled",
+      "subscription.end_cleared",
+      "subscription.ended",
     ],
   },
   {
@@ -154,6 +158,7 @@ const SubscriptionDetailPage = () => {
   const queryClient = useQueryClient()
   const prompt = usePrompt()
   const [planDrawerOpen, setPlanDrawerOpen] = useState(false)
+  const [endDrawerOpen, setEndDrawerOpen] = useState(false)
   const [shippingDrawerOpen, setShippingDrawerOpen] = useState(false)
   const [activityLogDrawerOpen, setActivityLogDrawerOpen] = useState(false)
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null)
@@ -174,6 +179,8 @@ const SubscriptionDetailPage = () => {
     useState<FrequencyInterval>(FrequencyInterval.MONTH)
   const [frequencyValue, setFrequencyValue] = useState("1")
   const [effectiveAt, setEffectiveAt] = useState("")
+  const [plannedEndAt, setPlannedEndAt] = useState("")
+  const [plannedEndReason, setPlannedEndReason] = useState("")
   const [shippingAddressForm, setShippingAddressForm] =
     useState<ShippingAddressFormState>(getEmptyShippingAddressFormState())
 
@@ -246,6 +253,32 @@ const SubscriptionDetailPage = () => {
         mutationError instanceof Error
           ? mutationError.message
           : "Failed to schedule plan change"
+      )
+    },
+  })
+
+  const scheduleEndMutation = useMutation({
+    mutationFn: async (body: {
+      planned_end_at: string | null
+      reason?: string
+    }) =>
+      sdk.client.fetch<SubscriptionAdminDetailResponse>(
+        `/admin/subscriptions/${id}/schedule-end`,
+        {
+          method: "POST",
+          body,
+        }
+      ),
+    onSuccess: async (_response, body) => {
+      await invalidateSubscriptionDetailQueries(queryClient, id, selectedLogId ?? undefined)
+      toast.success(body.planned_end_at ? "Subscription end scheduled" : "Planned end cleared")
+      setEndDrawerOpen(false)
+    },
+    onError: (mutationError) => {
+      toast.error(
+        mutationError instanceof Error
+          ? mutationError.message
+          : "Failed to update the planned end"
       )
     },
   })
@@ -361,6 +394,15 @@ const SubscriptionDetailPage = () => {
       toDateTimeLocalValue(subscription.pending_update_data?.effective_at ?? null)
     )
   }, [planDrawerOpen, subscription])
+
+  useEffect(() => {
+    if (!endDrawerOpen || !subscription) {
+      return
+    }
+
+    setPlannedEndAt(toDateTimeLocalValue(subscription.planned_end_at))
+    setPlannedEndReason("")
+  }, [endDrawerOpen, subscription])
 
   useEffect(() => {
     if (!shippingDrawerOpen || !subscription) {
@@ -575,6 +617,8 @@ const SubscriptionDetailPage = () => {
   }
 
   const canSchedulePlanChange = scheduleableStatuses.has(subscription.status)
+  const canScheduleEnd = scheduleableStatuses.has(subscription.status)
+  const canClearPlannedEnd = canScheduleEnd && Boolean(subscription.planned_end_at)
   const canPause = subscription.status === SubscriptionAdminStatus.ACTIVE
   const canResume = subscription.status === SubscriptionAdminStatus.PAUSED
   const canCancel = subscription.status !== SubscriptionAdminStatus.CANCELLED
@@ -583,6 +627,7 @@ const SubscriptionDetailPage = () => {
     resumeMutation.isPending ||
     cancelMutation.isPending ||
     planChangeMutation.isPending ||
+    scheduleEndMutation.isPending ||
     updateShippingAddressMutation.isPending
 
   const handleSubscriptionAction = async (action: SubscriptionActionType) => {
@@ -624,6 +669,35 @@ const SubscriptionDetailPage = () => {
       frequency_value: parsedFrequencyValue,
       effective_at: effectiveAt ? new Date(effectiveAt).toISOString() : undefined,
     })
+  }
+
+  const handleScheduleEndSubmit = async () => {
+    if (!plannedEndAt) {
+      toast.error("Pick the date the subscription should end")
+      return
+    }
+
+    await scheduleEndMutation.mutateAsync({
+      planned_end_at: new Date(plannedEndAt).toISOString(),
+      reason: plannedEndReason.trim() || undefined,
+    })
+  }
+
+  const handleClearPlannedEnd = async () => {
+    const confirmed = await prompt({
+      title: "Clear planned end?",
+      description:
+        "The subscription will keep renewing until it is cancelled.",
+      confirmText: "Clear planned end",
+      cancelText: "Keep planned end",
+      variant: "confirmation",
+    })
+
+    if (!confirmed) {
+      return
+    }
+
+    await scheduleEndMutation.mutateAsync({ planned_end_at: null })
   }
 
   const handleShippingAddressChange = <
@@ -729,6 +803,34 @@ const SubscriptionDetailPage = () => {
                       </DropdownMenu.Item>
                     )
                   : null}
+                {canScheduleEnd
+                  ? (
+                      <DropdownMenu.Item
+                        className="flex items-center gap-x-2"
+                        disabled={isActionPending}
+                        onClick={() => setEndDrawerOpen(true)}
+                      >
+                        <Calendar className="text-ui-fg-subtle" />
+                        <span>
+                          {subscription.planned_end_at ? "Change planned end" : "Schedule end"}
+                        </span>
+                      </DropdownMenu.Item>
+                    )
+                  : null}
+                {canClearPlannedEnd
+                  ? (
+                      <DropdownMenu.Item
+                        className="flex items-center gap-x-2"
+                        disabled={isActionPending}
+                        onClick={() => {
+                          void handleClearPlannedEnd()
+                        }}
+                      >
+                        <XMarkMini className="text-ui-fg-subtle" />
+                        <span>Clear planned end</span>
+                      </DropdownMenu.Item>
+                    )
+                  : null}
                 <DropdownMenu.Item
                   className="flex items-center gap-x-2"
                   disabled={isActionPending}
@@ -786,10 +888,14 @@ const SubscriptionDetailPage = () => {
                 <DetailRow label="Frequency" value={subscription.frequency.label} />
                 <DetailRow
                   label="Next renewal"
-                  value={formatDateTime(
-                    subscription.effective_next_renewal_at ??
-                    subscription.next_renewal_at
-                  )}
+                  value={
+                    subscription.planned_end && !subscription.effective_next_renewal_at
+                      ? "None, the subscription ends as planned"
+                      : formatDateTime(
+                          subscription.effective_next_renewal_at ??
+                          subscription.next_renewal_at
+                        )
+                  }
                 />
                 <DetailRow
                   label="Started at"
@@ -799,6 +905,24 @@ const SubscriptionDetailPage = () => {
                   label="Last renewal"
                   value={formatDateTime(subscription.last_renewal_at)}
                 />
+                {subscription.planned_end
+                  ? (
+                      <>
+                        <DetailRow
+                          label="Planned end"
+                          value={formatDateTime(subscription.planned_end.planned_end_at)}
+                        />
+                        <DetailRow
+                          label="Last charge before end"
+                          value={formatDateTime(subscription.planned_end.last_charge_at)}
+                        />
+                        <DetailRow
+                          label="Access until"
+                          value={formatDateTime(subscription.planned_end.access_ends_at)}
+                        />
+                      </>
+                    )
+                  : null}
               </div>
             </div>
           </Container>
@@ -1619,6 +1743,59 @@ const SubscriptionDetailPage = () => {
         </Drawer.Content>
       </Drawer>
 
+      <Drawer open={endDrawerOpen} onOpenChange={setEndDrawerOpen}>
+        <Drawer.Content>
+          <Drawer.Header>
+            <Drawer.Title>
+              {subscription.planned_end_at ? "Change planned end" : "Schedule end"}
+            </Drawer.Title>
+          </Drawer.Header>
+          <Drawer.Body className="flex flex-1 flex-col gap-y-4 p-4">
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="planned-end-at">Ends at</Label>
+                <Input
+                  id="planned-end-at"
+                  type="datetime-local"
+                  value={plannedEndAt}
+                  onChange={(event) => setPlannedEndAt(event.target.value)}
+                />
+                <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                  Renewals scheduled before this moment are still charged. Nothing is charged
+                  from this moment on, and access already granted stays.
+                </Text>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="planned-end-reason">Reason</Label>
+                <Input
+                  id="planned-end-reason"
+                  value={plannedEndReason}
+                  maxLength={500}
+                  onChange={(event) => setPlannedEndReason(event.target.value)}
+                />
+              </div>
+            </div>
+          </Drawer.Body>
+          <Drawer.Footer>
+            <div className="flex items-center justify-end gap-x-2">
+              <Drawer.Close asChild>
+                <Button size="small" variant="secondary" disabled={scheduleEndMutation.isPending}>
+                  Cancel
+                </Button>
+              </Drawer.Close>
+              <Button
+                size="small"
+                onClick={handleScheduleEndSubmit}
+                isLoading={scheduleEndMutation.isPending}
+                disabled={scheduleEndMutation.isPending}
+              >
+                Save
+              </Button>
+            </div>
+          </Drawer.Footer>
+        </Drawer.Content>
+      </Drawer>
+
       <Drawer open={shippingDrawerOpen} onOpenChange={setShippingDrawerOpen}>
         <Drawer.Content>
           <Drawer.Header>
@@ -2195,6 +2372,7 @@ function getActivityEventColor(eventType: string) {
     case "renewal.failed":
     case "dunning.unrecovered":
     case "subscription.canceled":
+    case "subscription.ended":
     case "cancellation.finalized":
       return "red" as const
     case "renewal.succeeded":
@@ -2207,6 +2385,7 @@ function getActivityEventColor(eventType: string) {
       return "orange" as const
     case "subscription.paused":
     case "subscription.plan_change_scheduled":
+    case "subscription.end_scheduled":
       return "blue" as const
     default:
       return "grey" as const

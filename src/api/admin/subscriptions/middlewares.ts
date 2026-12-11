@@ -9,6 +9,7 @@ import {
   PostAdminCancelSubscriptionSchema,
   PostAdminPauseSubscriptionSchema,
   PostAdminResumeSubscriptionSchema,
+  PostAdminScheduleSubscriptionEndSchema,
   PostAdminScheduleSubscriptionPlanChangeSchema,
   PostAdminUpdateSubscriptionShippingAddressSchema,
 } from "./validators"
@@ -33,6 +34,7 @@ export const adminSubscriptionsMiddlewares: MiddlewareRoute[] = [
           "paused_at",
           "cancelled_at",
           "cancel_effective_at",
+          "planned_end_at",
           "skip_next_cycle",
           "is_trial",
           "trial_ends_at",
@@ -71,6 +73,11 @@ export const adminSubscriptionsMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/subscriptions/:id/cancel",
     method: "POST",
     middlewares: [validateAndTransformBody(PostAdminCancelSubscriptionSchema)],
+  },
+  {
+    matcher: "/admin/subscriptions/:id/schedule-end",
+    method: "POST",
+    middlewares: [validateAndTransformBody(PostAdminScheduleSubscriptionEndSchema)],
   },
   {
     matcher: "/admin/subscriptions/:id/schedule-plan-change",

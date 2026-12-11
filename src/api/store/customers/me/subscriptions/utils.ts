@@ -16,7 +16,10 @@ import {
   type SubscriptionPaymentContext,
   SubscriptionStatus,
 } from "../../../../../modules/subscription/types"
-import { getEffectiveNextRenewalAt } from "../../../../../modules/subscription/utils/effective-next-renewal"
+import {
+  getEffectiveNextRenewalAtBeforePlannedEnd,
+  projectPlannedEnd,
+} from "../../../../../modules/subscription/utils/planned-end"
 import {
   computeSubscriptionDiscountAmount,
   roundCurrency,
@@ -42,6 +45,7 @@ type SubscriptionStoreListItem = {
   started_at?: string | Date | null
   cancelled_at?: string | Date | null
   cancel_effective_at?: string | Date | null
+  planned_end_at?: string | Date | null
   frequency_interval: "day" | "week" | "month" | "year"
   frequency_value: number
   skip_next_cycle: boolean
@@ -177,6 +181,7 @@ export async function listStoreCustomerSubscriptions(
       "started_at",
       "cancelled_at",
       "cancel_effective_at",
+      "planned_end_at",
       "frequency_interval",
       "frequency_value",
       "skip_next_cycle",
@@ -262,14 +267,24 @@ export async function listStoreCustomerSubscriptions(
         started_at: toIsoStringOrNull(subscription.started_at),
         next_renewal_at: toIsoStringOrNull(subscription.next_renewal_at),
         effective_next_renewal_at: toIsoStringOrNull(
-          getEffectiveNextRenewalAt({
+          getEffectiveNextRenewalAtBeforePlannedEnd({
             next_renewal_at: subscription.next_renewal_at,
             skip_next_cycle: subscription.skip_next_cycle,
             frequency_interval:
               subscription.frequency_interval as FrequencyInterval,
             frequency_value: subscription.frequency_value,
+            planned_end_at: subscription.planned_end_at,
           })
         ),
+        planned_end_at: toIsoStringOrNull(subscription.planned_end_at),
+        planned_end: projectPlannedEnd({
+          status: subscription.status,
+          planned_end_at: subscription.planned_end_at,
+          next_renewal_at: subscription.next_renewal_at,
+          skip_next_cycle: subscription.skip_next_cycle,
+          frequency_interval: subscription.frequency_interval as FrequencyInterval,
+          frequency_value: subscription.frequency_value,
+        }),
         last_renewal_at: toIsoStringOrNull(subscription.last_renewal_at),
         cancelled_at: toIsoStringOrNull(subscription.cancelled_at),
         cancel_effective_at: toIsoStringOrNull(subscription.cancel_effective_at),
@@ -657,6 +672,7 @@ export async function getStoreSubscriptionDetailResponse(
         "last_renewal_at",
         "cancelled_at",
         "cancel_effective_at",
+        "planned_end_at",
         "product_snapshot",
         "shipping_address",
         "payment_context",
@@ -704,14 +720,24 @@ export async function getStoreSubscriptionDetailResponse(
       skip_next_cycle: subscription.skip_next_cycle,
       next_renewal_at: toIsoStringOrNull(subscription.next_renewal_at),
       effective_next_renewal_at: toIsoStringOrNull(
-        getEffectiveNextRenewalAt({
+        getEffectiveNextRenewalAtBeforePlannedEnd({
           next_renewal_at: subscription.next_renewal_at,
           skip_next_cycle: subscription.skip_next_cycle,
           frequency_interval:
             subscription.frequency_interval as FrequencyInterval,
           frequency_value: subscription.frequency_value,
+          planned_end_at: subscription.planned_end_at,
         })
       ),
+      planned_end_at: toIsoStringOrNull(subscription.planned_end_at),
+      planned_end: projectPlannedEnd({
+        status: subscription.status,
+        planned_end_at: subscription.planned_end_at,
+        next_renewal_at: subscription.next_renewal_at,
+        skip_next_cycle: subscription.skip_next_cycle,
+        frequency_interval: subscription.frequency_interval as FrequencyInterval,
+        frequency_value: subscription.frequency_value,
+      }),
       last_renewal_at: toIsoStringOrNull(subscription.last_renewal_at),
       cancelled_at: toIsoStringOrNull(subscription.cancelled_at),
       cancel_effective_at: toIsoStringOrNull(subscription.cancel_effective_at),

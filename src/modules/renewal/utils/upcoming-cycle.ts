@@ -4,6 +4,7 @@ import {
 } from "../types"
 import { SubscriptionRenewalBehavior } from "../../settings/types"
 import { SubscriptionPendingUpdateData, SubscriptionStatus } from "../../subscription/types"
+import { isRenewalBlockedByPlannedEnd } from "../../subscription/utils/planned-end"
 
 export type UpcomingRenewalSubscriptionRecord = {
   id: string
@@ -11,6 +12,7 @@ export type UpcomingRenewalSubscriptionRecord = {
   next_renewal_at: Date | null
   cancelled_at: Date | null
   cancel_effective_at: Date | null
+  planned_end_at: Date | null
   pending_update_data: SubscriptionPendingUpdateData | null
 }
 
@@ -53,6 +55,15 @@ export function shouldSubscriptionHaveUpcomingRenewalCycle(
   if (
     subscription.cancel_effective_at &&
     subscription.cancel_effective_at <= subscription.next_renewal_at
+  ) {
+    return false
+  }
+
+  if (
+    isRenewalBlockedByPlannedEnd(
+      subscription.planned_end_at,
+      subscription.next_renewal_at
+    )
   ) {
     return false
   }

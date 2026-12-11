@@ -9,6 +9,7 @@ import {
   PostStorePauseSubscriptionSchema,
   PostStoreResumeSubscriptionSchema,
   PostStoreRetrySubscriptionPaymentSchema,
+  PostStoreScheduleSubscriptionEndSchema,
   PostStoreStartCancellationSchema,
   PostStoreSwapSubscriptionProductSchema,
 } from "./validators"
@@ -29,6 +30,11 @@ export const storeCustomerSubscriptionsMiddlewares: MiddlewareRoute[] = [
     matcher: "/store/customers/me/subscriptions/:id/pause",
     method: "POST",
     middlewares: [validateAndTransformBody(PostStorePauseSubscriptionSchema)],
+  },
+  {
+    matcher: "/store/customers/me/subscriptions/:id/schedule-end",
+    method: "POST",
+    middlewares: [validateAndTransformBody(PostStoreScheduleSubscriptionEndSchema)],
   },
   {
     matcher: "/store/customers/me/subscriptions/:id/resume",

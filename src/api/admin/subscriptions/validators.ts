@@ -87,7 +87,7 @@ export type PostAdminCancelSubscriptionSchemaType = z.infer<
 >
 
 export const PostAdminScheduleSubscriptionEndSchema = z.object({
-  planned_end_at: z.string().datetime().nullable(),
+  planned_end_at: z.string().datetime({ offset: true }).nullable(),
   reason: z.string().trim().min(1).max(500).optional(),
 })
 

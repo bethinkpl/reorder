@@ -463,7 +463,7 @@ Sets or clears `planned_end_at`, the moment after which the subscription no long
 ```
 
 Validation:
-- `planned_end_at: string | null` (ISO datetime; `null` clears the planned end)
+- `planned_end_at: string | null` (ISO datetime, in UTC with `Z` or with an offset such as `+01:00`; stored and returned in UTC; `null` clears the planned end)
 - `reason?: string` (1–500 characters)
 
 Rules:
@@ -488,7 +488,7 @@ Activity log:
 ### Common Errors
 
 - `400 invalid_data`
-  Invalid body, a past `planned_end_at`, or one more than 10 years ahead.
+  Invalid body ("Invalid ISO datetime" for a date without `Z` or an offset), a past `planned_end_at` ("The end date must be in the future"), or one more than 10 years ahead ("The end date can't be more than 10 years ahead").
 - `404 not_found`
   Subscription does not exist (store route: or belongs to another customer).
 - `409 conflict`

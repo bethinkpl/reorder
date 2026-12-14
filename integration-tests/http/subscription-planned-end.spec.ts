@@ -220,7 +220,7 @@ medusaIntegrationTestRunner({
     })
 
     describe("POST /store/customers/me/subscriptions/:id/schedule-end", () => {
-      it("lets the owner schedule an end and shows it in the list and detail", async () => {
+      it("lets the owner schedule an end sent with a time-zone offset and shows it in UTC in the list and detail", async () => {
         const container = getContainer()
         const customerId = `cus_end_owner_${Date.now()}`
         const store = { headers: await createStoreCustomerHeaders(container, customerId) }
@@ -231,11 +231,14 @@ medusaIntegrationTestRunner({
           next_renewal_at: nextRenewalAt,
         })
         const plannedEndAt = inDays(2)
+        const plannedEndAtInWarsawWinter = new Date(plannedEndAt.getTime() + HOUR_MS)
+          .toISOString()
+          .replace("Z", "+01:00")
         const url = `/store/customers/me/subscriptions/${subscription.id}`
 
         const response = await api.post(
           `${url}/schedule-end`,
-          { planned_end_at: plannedEndAt.toISOString() },
+          { planned_end_at: plannedEndAtInWarsawWinter },
           store
         )
         const list = await api.get("/store/customers/me/subscriptions", store)

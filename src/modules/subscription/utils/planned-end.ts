@@ -65,11 +65,11 @@ export function getEffectiveNextRenewalAtBeforePlannedEnd(
 
 export function assertPlannedEndAtAcceptable(plannedEndAt: Date, now: Date) {
   if (Number.isNaN(plannedEndAt.getTime())) {
-    throw subscriptionErrors.invalidData("planned_end_at must be a valid date")
+    throw subscriptionErrors.invalidData("The end date must be a valid date")
   }
 
   if (plannedEndAt.getTime() <= now.getTime()) {
-    throw subscriptionErrors.invalidData("planned_end_at must be in the future")
+    throw subscriptionErrors.invalidData("The end date must be in the future")
   }
 
   const latest = new Date(now)
@@ -77,7 +77,7 @@ export function assertPlannedEndAtAcceptable(plannedEndAt: Date, now: Date) {
 
   if (plannedEndAt.getTime() > latest.getTime()) {
     throw subscriptionErrors.invalidData(
-      `planned_end_at can't be more than ${PLANNED_END_MAX_YEARS_AHEAD} years ahead`
+      `The end date can't be more than ${PLANNED_END_MAX_YEARS_AHEAD} years ahead`
     )
   }
 }

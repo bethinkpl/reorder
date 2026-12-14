@@ -41,16 +41,21 @@ describe("assertPlannedEndAtAcceptable", () => {
   })
 
   it.each([
-    ["now", now],
-    ["a past moment", new Date("2026-12-10T00:00:00.000Z")],
-    ["an invalid date", new Date("not a date")],
+    ["now", now, "The end date must be in the future"],
+    [
+      "a past moment",
+      new Date("2026-12-10T00:00:00.000Z"),
+      "The end date must be in the future",
+    ],
+    ["an invalid date", new Date("not a date"), "The end date must be a valid date"],
     [
       `more than ${PLANNED_END_MAX_YEARS_AHEAD} years ahead`,
       new Date("2036-12-11T12:00:01.000Z"),
+      `The end date can't be more than ${PLANNED_END_MAX_YEARS_AHEAD} years ahead`,
     ],
-  ])("refuses %s", (_, plannedEndAt) => {
+  ])("refuses %s", (_, plannedEndAt, message) => {
     expect(() => assertPlannedEndAtAcceptable(plannedEndAt, now)).toThrow(
-      expect.objectContaining({ type: MedusaError.Types.INVALID_DATA })
+      expect.objectContaining({ type: MedusaError.Types.INVALID_DATA, message })
     )
   })
 })

@@ -1,4 +1,5 @@
 import { FrequencyInterval } from "../../../common/types/frequency-interval"
+import { calculateFirstRenewal } from "../../../common/utils/first-renewal"
 import { CHARGEABLE_SUBSCRIPTION_STATUSES, SubscriptionStatus } from "../types"
 import {
   addSubscriptionCadence,
@@ -72,12 +73,65 @@ export function assertPlannedEndAtAcceptable(plannedEndAt: Date, now: Date) {
     throw subscriptionErrors.invalidData("The end date must be in the future")
   }
 
+  if (plannedEndAt.getTime() > getLatestPlannedEndAt(now).getTime()) {
+    throw subscriptionErrors.invalidData(
+      `The end date can't be more than ${PLANNED_END_MAX_YEARS_AHEAD} years ahead`
+    )
+  }
+}
+
+function getLatestPlannedEndAt(now: Date) {
   const latest = new Date(now)
   latest.setUTCFullYear(latest.getUTCFullYear() + PLANNED_END_MAX_YEARS_AHEAD)
 
-  if (plannedEndAt.getTime() > latest.getTime()) {
+  return latest
+}
+
+export function calculateMinimumEndAt(input: {
+  started_at: Date
+  trial_days: number
+  minimum_cycles: number | null | undefined
+  frequency_interval: FrequencyInterval
+  frequency_value: number
+}) {
+  if (!input.minimum_cycles) {
+    return null
+  }
+
+  const latest = getLatestPlannedEndAt(input.started_at)
+  const isWithinLimit = (date: Date) => date.getTime() <= latest.getTime()
+  let minimumEndAt = calculateFirstRenewal(input).next_renewal_at
+
+  for (
+    let cycle = 1;
+    cycle < input.minimum_cycles && isWithinLimit(minimumEndAt);
+    cycle += 1
+  ) {
+    minimumEndAt = addSubscriptionCadence(
+      minimumEndAt,
+      input.frequency_interval,
+      input.frequency_value
+    )
+  }
+
+  if (!isWithinLimit(minimumEndAt)) {
     throw subscriptionErrors.invalidData(
-      `The end date can't be more than ${PLANNED_END_MAX_YEARS_AHEAD} years ahead`
+      `A minimum of ${input.minimum_cycles} billing periods at frequency '${input.frequency_interval}:${input.frequency_value}' is longer than ${PLANNED_END_MAX_YEARS_AHEAD} years`
+    )
+  }
+
+  return minimumEndAt
+}
+
+export function assertPlannedEndAtNotBeforeMinimum(
+  plannedEndAt: Date,
+  minimumEndAt: DateInput
+) {
+  const minimumEnd = toValidDate(minimumEndAt)
+
+  if (minimumEnd && plannedEndAt.getTime() < minimumEnd.getTime()) {
+    throw subscriptionErrors.invalidData(
+      "The end date can't be before the minimum subscription period ends"
     )
   }
 }

@@ -486,8 +486,9 @@ export const CreatePlanOfferModal = ({
                             leading="compact"
                             className="text-ui-fg-subtle"
                           >
-                            Leave empty if there is no minimum subscription
-                            period.
+                            Customers can't schedule an end before this many
+                            billing periods have passed. Applies to subscriptions
+                            bought after saving. Leave empty for no minimum.
                           </Text>
                           <FieldError
                             message={form.formState.errors.minimum_cycles?.message}

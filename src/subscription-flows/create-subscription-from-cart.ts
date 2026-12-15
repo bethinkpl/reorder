@@ -31,6 +31,7 @@ import { addCompleteAllowedMetadataEntryStep } from "./steps/add-complete-allowe
 // without importing this module (importing it composes this workflow).
 import { advanceCadence } from "../common/utils/advance-cadence"
 import { calculateFirstRenewal } from "../common/utils/first-renewal"
+import { calculateMinimumEndAt } from "../modules/subscription/utils/planned-end"
 
 export type CreateSubscriptionFromCartWorkflowInput =
   ValidateSubscriptionCartStepInput
@@ -254,6 +255,7 @@ export function buildSubscriptionInput(
     shipping_address?: CreateSubscriptionRecordStepInput["shipping_address"]
     payment_context: CreateSubscriptionRecordStepInput["payment_context"]
     trial_days: number
+    minimum_cycles: number | null
   },
   order: { id: string, display_id?: string | number | null, created_at: string | Date }
 ): CreateSubscriptionRecordStepInput {
@@ -269,6 +271,14 @@ export function buildSubscriptionInput(
   if (!nextRenewalAt) {
     throw new Error("Subscription create flow failed to calculate next renewal date")
   }
+
+  const minimumEndAt = calculateMinimumEndAt({
+    started_at: startedAt,
+    trial_days: validatedCart.trial_days,
+    minimum_cycles: validatedCart.minimum_cycles,
+    frequency_interval: validatedCart.frequency_interval,
+    frequency_value: validatedCart.frequency_value,
+  })
 
   return {
     customer_id: validatedCart.customer_id,
@@ -287,6 +297,7 @@ export function buildSubscriptionInput(
     is_trial: validatedCart.trial_days > 0,
     trial_ends_at: trialEndsAt ? trialEndsAt.toISOString() : null,
     next_renewal_at: nextRenewalAt.toISOString(),
+    minimum_end_at: minimumEndAt ? minimumEndAt.toISOString() : null,
   }
 }
 

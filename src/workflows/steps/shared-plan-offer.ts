@@ -12,6 +12,8 @@ import {
   PlanOfferStackingPolicy,
 } from "../../modules/plan-offer/types"
 import { planOfferErrors } from "../../modules/plan-offer/utils/errors"
+import { resolveTrialDays } from "../../modules/plan-offer/utils/subscription-preview"
+import { calculateMinimumEndAt } from "../../modules/subscription/utils/planned-end"
 import { FrequencyInterval } from "../../common/types/frequency-interval"
 
 export type UpsertPlanOfferInput = {
@@ -290,6 +292,23 @@ function normalizeRules(
   }
 }
 
+function assertMinimumPeriodWithinLimit(
+  rules: PlanOfferRules | null,
+  allowedFrequencies: PlanOfferAllowedFrequency[]
+) {
+  const startedAt = new Date()
+
+  for (const frequency of allowedFrequencies) {
+    calculateMinimumEndAt({
+      started_at: startedAt,
+      trial_days: resolveTrialDays(rules),
+      minimum_cycles: rules?.minimum_cycles,
+      frequency_interval: frequency.interval,
+      frequency_value: frequency.value,
+    })
+  }
+}
+
 export async function assertPlanOfferTargetExists(
   container: MedusaContainer,
   input: Pick<UpsertPlanOfferInput, "product_id" | "variant_id" | "scope">
@@ -415,6 +434,7 @@ export function normalizePlanOfferPayload(
     allowed_frequencies
   )
   const rules = normalizeRules(input.rules)
+  assertMinimumPeriodWithinLimit(rules, allowed_frequencies)
 
   return {
     name: input.name.trim(),

@@ -123,6 +123,7 @@ export type SubscriptionQueryType = Override<SubscriptionType, {
   cancelled_at: string | null
   cancel_effective_at: string | null
   planned_end_at: string | null
+  minimum_end_at: string | null
   trial_ends_at: string | null
   created_at: string
   updated_at: string

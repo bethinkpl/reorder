@@ -153,6 +153,7 @@ const listFields = [
 const detailFields = [
   ...listFields,
   "started_at",
+  "minimum_end_at",
   "cancel_effective_at",
   "shipping_address",
   "pending_update_data",
@@ -296,6 +297,7 @@ function mapDetail(record: SubscriptionQueryType): SubscriptionAdminDetail {
     paused_at: record.paused_at,
     cancelled_at: record.cancelled_at,
     last_renewal_at: record.last_renewal_at,
+    minimum_end_at: record.minimum_end_at ?? null,
     shipping_address: record.shipping_address,
     pending_update_data: mapPendingUpdateData(record.pending_update_data),
     initial_order: null,

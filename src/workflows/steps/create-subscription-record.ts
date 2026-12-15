@@ -31,6 +31,7 @@ export type CreateSubscriptionRecordStepInput = {
   is_trial: boolean
   trial_ends_at: string | null
   next_renewal_at: string | null
+  minimum_end_at: string | null
 }
 
 type CreatedSubscriptionRecord = {
@@ -63,6 +64,9 @@ export const createSubscriptionRecordStep = createStep(
       paused_at: null,
       cancelled_at: null,
       cancel_effective_at: null,
+      minimum_end_at: input.minimum_end_at
+        ? new Date(input.minimum_end_at)
+        : null,
       skip_next_cycle: false,
       is_trial: input.is_trial,
       trial_ends_at: input.trial_ends_at ? new Date(input.trial_ends_at) : null,

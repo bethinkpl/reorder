@@ -494,6 +494,71 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("refuses a minimum period longer than 10 years for any allowed frequency", async () => {
+        const container = getContainer()
+        const headers = await createAdminAuthHeaders(container)
+        const { product, variant } = await createProductWithVariant(container)
+        const offer = {
+          name: "PLAN-API-MIN-001",
+          scope: "variant",
+          product_id: product.id,
+          variant_id: variant.id,
+          is_enabled: true,
+          allowed_frequencies: [{ interval: "month", value: 1 }],
+          rules: {
+            minimum_cycles: 120,
+            trial_enabled: false,
+            trial_days: null,
+            stacking_policy: "allowed",
+          },
+        }
+
+        await expect(
+          api.post(
+            "/admin/subscription-offers",
+            { ...offer, rules: { ...offer.rules, minimum_cycles: 1200 } },
+            { headers }
+          )
+        ).rejects.toMatchObject({
+          response: {
+            status: 400,
+            data: {
+              message:
+                "A minimum of 1200 billing periods at frequency 'month:1' is longer than 10 years",
+            },
+          },
+        })
+
+        const createResponse = await api.post(
+          "/admin/subscription-offers",
+          offer,
+          { headers }
+        )
+
+        expect(createResponse.status).toEqual(200)
+
+        await expect(
+          api.post(
+            `/admin/subscription-offers/${createResponse.data.plan_offer.id}`,
+            {
+              allowed_frequencies: [
+                { interval: "month", value: 1 },
+                { interval: "year", value: 1 },
+              ],
+            },
+            { headers }
+          )
+        ).rejects.toMatchObject({
+          response: {
+            status: 400,
+            data: {
+              message:
+                "A minimum of 120 billing periods at frequency 'year:1' is longer than 10 years",
+            },
+          },
+        })
+      })
+
       it("returns filtered list with correct effective source", async () => {
         const container = getContainer()
         const headers = await createAdminAuthHeaders(container)

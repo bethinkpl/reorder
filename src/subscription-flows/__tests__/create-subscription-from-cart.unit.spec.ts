@@ -103,7 +103,8 @@ describe("buildSubscriptionInput", () => {
   function buildInput(
     interval: FrequencyInterval,
     value: number,
-    trialDays = 0
+    trialDays = 0,
+    minimumCycles: number | null = null
   ) {
     return buildSubscriptionInput(
       {
@@ -111,6 +112,7 @@ describe("buildSubscriptionInput", () => {
         frequency_interval: interval,
         frequency_value: value,
         trial_days: trialDays,
+        minimum_cycles: minimumCycles,
       },
       order
     )
@@ -167,6 +169,23 @@ describe("buildSubscriptionInput", () => {
       expect(result.next_renewal_at).toEqual("2025-03-29T12:00:00.000Z")
       expect(result.trial_ends_at).toEqual("2025-03-29T12:00:00.000Z")
       expect(result.is_trial).toBe(true)
+    })
+  })
+
+  describe("minimum period", () => {
+    it("has no minimum end without minimum cycles", () => {
+      expect(buildInput(FrequencyInterval.MONTH, 1).minimum_end_at).toBeNull()
+    })
+
+    it.each([
+      ["one cycle ends at the first renewal", FrequencyInterval.MONTH, 1, 0, 1, "2025-04-15T12:00:00.000Z"],
+      ["three monthly cycles end two renewals after the first", FrequencyInterval.MONTH, 1, 0, 3, "2025-06-15T12:00:00.000Z"],
+      ["two cycles of two weeks", FrequencyInterval.WEEK, 2, 0, 2, "2025-04-12T12:00:00.000Z"],
+      ["a trial counts from the trial end", FrequencyInterval.MONTH, 1, 14, 2, "2025-04-29T12:00:00.000Z"],
+    ])("%s", (_, interval, value, trialDays, minimumCycles, minimumEndAt) => {
+      expect(
+        buildInput(interval, value, trialDays, minimumCycles).minimum_end_at
+      ).toEqual(minimumEndAt)
     })
   })
 

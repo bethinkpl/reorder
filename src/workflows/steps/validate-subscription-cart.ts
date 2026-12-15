@@ -12,6 +12,7 @@ import {
   type SubscriptionSourceSnapshot,
 } from "../../modules/subscription/types"
 import { subscriptionErrors } from "../../modules/subscription/utils/errors"
+import { calculateMinimumEndAt } from "../../modules/subscription/utils/planned-end"
 import { FrequencyInterval, isFrequencyInterval } from "../../common/types/frequency-interval"
 import { isSubscriptionItem } from "../../common/utils/is-subscription-item"
 
@@ -80,6 +81,7 @@ export type ValidatedSubscriptionCart = {
   shipping_address?: SubscriptionShippingAddress
   payment_context: SubscriptionPaymentContext
   trial_days: number
+  minimum_cycles: number | null
 }
 
 export const validateSubscriptionCartStep = createStep(
@@ -174,6 +176,17 @@ export const validateSubscriptionCartStep = createStep(
       frequencyValue
     )
 
+    const trialDays = resolveTrialDays(effectiveConfig.rules)
+    const minimumCycles = effectiveConfig.rules?.minimum_cycles ?? null
+
+    calculateMinimumEndAt({
+      started_at: new Date(),
+      trial_days: trialDays,
+      minimum_cycles: minimumCycles,
+      frequency_interval: frequencyInterval,
+      frequency_value: frequencyValue,
+    })
+
     const paymentContext = buildPaymentContext(cart as CartRecord)
 
     const requiresShippingAddress = items.some((item: any) => item?.requires_shipping)
@@ -222,7 +235,8 @@ export const validateSubscriptionCartStep = createStep(
       },
       shipping_address: requiresShippingAddress ? buildShippingAddress(cart.shipping_address) : undefined,
       payment_context: paymentContext,
-      trial_days: resolveTrialDays(effectiveConfig.rules),
+      trial_days: trialDays,
+      minimum_cycles: minimumCycles,
     })
   }
 )

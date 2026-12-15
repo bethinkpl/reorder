@@ -3,6 +3,8 @@ import { FrequencyInterval } from "../../../../common/types/frequency-interval"
 import { SubscriptionStatus } from "../../types"
 import {
   assertPlannedEndAtAcceptable,
+  assertPlannedEndAtNotBeforeMinimum,
+  calculateMinimumEndAt,
   getEffectiveNextRenewalAtBeforePlannedEnd,
   isRenewalBlockedByPlannedEnd,
   PLANNED_END_MAX_YEARS_AHEAD,
@@ -28,6 +30,135 @@ describe("isRenewalBlockedByPlannedEnd", () => {
   it("never blocks without a planned end or a renewal date", () => {
     expect(isRenewalBlockedByPlannedEnd(null, "2026-12-14T10:00:00.000Z")).toBe(false)
     expect(isRenewalBlockedByPlannedEnd("2026-12-15T00:00:00.000Z", null)).toBe(false)
+  })
+})
+
+describe("calculateMinimumEndAt", () => {
+  const startedAt = new Date("2026-12-31T10:00:00.000Z")
+
+  it.each([null, undefined, 0])("has no minimum end for %s cycles", (minimumCycles) => {
+    expect(
+      calculateMinimumEndAt({
+        started_at: startedAt,
+        trial_days: 0,
+        minimum_cycles: minimumCycles,
+        ...monthly,
+      })
+    ).toBeNull()
+  })
+
+  it.each([
+    [1, "2027-01-31T10:00:00.000Z"],
+    [2, "2027-02-28T10:00:00.000Z"],
+    [3, "2027-03-28T10:00:00.000Z"],
+  ])("ends %i monthly cycles where the renewal chain does", (minimumCycles, minimumEndAt) => {
+    expect(
+      calculateMinimumEndAt({
+        started_at: startedAt,
+        trial_days: 0,
+        minimum_cycles: minimumCycles,
+        ...monthly,
+      })?.toISOString()
+    ).toBe(minimumEndAt)
+  })
+
+  it("follows the subscription's cadence", () => {
+    expect(
+      calculateMinimumEndAt({
+        started_at: new Date("2027-01-17T10:00:00.000Z"),
+        trial_days: 0,
+        minimum_cycles: 3,
+        frequency_interval: FrequencyInterval.WEEK,
+        frequency_value: 2,
+      })?.toISOString()
+    ).toBe("2027-02-28T10:00:00.000Z")
+  })
+
+  it("counts from the end of a trial", () => {
+    expect(
+      calculateMinimumEndAt({
+        started_at: new Date("2027-01-01T10:00:00.000Z"),
+        trial_days: 30,
+        minimum_cycles: 2,
+        ...monthly,
+      })?.toISOString()
+    ).toBe("2027-02-28T10:00:00.000Z")
+  })
+
+  describe(`limit of ${PLANNED_END_MAX_YEARS_AHEAD} years from the start`, () => {
+    const limitStartedAt = new Date("2027-01-15T10:00:00.000Z")
+
+    it.each([
+      ["monthly", 120, FrequencyInterval.MONTH, 1, "2037-01-15T10:00:00.000Z"],
+      ["yearly", 10, FrequencyInterval.YEAR, 1, "2037-01-15T10:00:00.000Z"],
+    ])("accepts a %s minimum ending exactly on the limit", (_, minimumCycles, interval, value, minimumEndAt) => {
+      expect(
+        calculateMinimumEndAt({
+          started_at: limitStartedAt,
+          trial_days: 0,
+          minimum_cycles: minimumCycles,
+          frequency_interval: interval,
+          frequency_value: value,
+        })?.toISOString()
+      ).toBe(minimumEndAt)
+    })
+
+    it.each([
+      ["one more monthly cycle", 121, 0, FrequencyInterval.MONTH, 1],
+      ["one more yearly cycle", 11, 0, FrequencyInterval.YEAR, 1],
+      ["a trial pushing the last cycle past it", 120, 40, FrequencyInterval.MONTH, 1],
+      ["a single cycle longer than the limit", 1, 0, FrequencyInterval.YEAR, 11],
+      ["a cycle count far past Date's range", 300000, 0, FrequencyInterval.YEAR, 1],
+      ["a cycle count too large to iterate", 1_000_000_000, 0, FrequencyInterval.DAY, 1],
+    ])("refuses %s", (_, minimumCycles, trialDays, interval, value) => {
+      expect(() =>
+        calculateMinimumEndAt({
+          started_at: limitStartedAt,
+          trial_days: trialDays,
+          minimum_cycles: minimumCycles,
+          frequency_interval: interval,
+          frequency_value: value,
+        })
+      ).toThrow(
+        expect.objectContaining({
+          type: MedusaError.Types.INVALID_DATA,
+          message: `A minimum of ${minimumCycles} billing periods at frequency '${interval}:${value}' is longer than ${PLANNED_END_MAX_YEARS_AHEAD} years`,
+        })
+      )
+    })
+  })
+})
+
+describe("assertPlannedEndAtNotBeforeMinimum", () => {
+  const minimumEndAt = "2027-03-28T10:00:00.000Z"
+
+  it.each([
+    ["exactly at the minimum end", "2027-03-28T10:00:00.000Z"],
+    ["after the minimum end", "2027-04-01T00:00:00.000Z"],
+  ])("accepts an end %s", (_, plannedEndAt) => {
+    expect(() =>
+      assertPlannedEndAtNotBeforeMinimum(new Date(plannedEndAt), minimumEndAt)
+    ).not.toThrow()
+  })
+
+  it("accepts any end without a minimum", () => {
+    expect(() =>
+      assertPlannedEndAtNotBeforeMinimum(new Date("2027-01-01T00:00:00.000Z"), null)
+    ).not.toThrow()
+  })
+
+  it("refuses an end before the minimum end", () => {
+    expect(() =>
+      assertPlannedEndAtNotBeforeMinimum(
+        new Date("2027-03-28T09:59:59.999Z"),
+        minimumEndAt
+      )
+    ).toThrow(
+      expect.objectContaining({
+        type: MedusaError.Types.INVALID_DATA,
+        message: "The end date can't be before the minimum subscription period ends",
+      })
+    )
   })
 })
 

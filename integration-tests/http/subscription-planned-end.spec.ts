@@ -312,6 +312,121 @@ medusaIntegrationTestRunner({
       })
     })
 
+    describe("minimum period", () => {
+      it("refuses an owner's end before the minimum period ends, accepts one on it or a clear, and returns the minimum", async () => {
+        const container = getContainer()
+        const customerId = `cus_end_minimum_${Date.now()}`
+        const store = { headers: await createStoreCustomerHeaders(container, customerId) }
+        const subscription = await seedWithUpcomingCycle(container, {
+          reference: "SUB-END-MIN-001",
+          customer_id: customerId,
+          next_renewal_at: inDays(5),
+        })
+        const minimumEndAt = inDays(60)
+        await subscriptions().updateSubscriptions({
+          id: subscription.id,
+          minimum_end_at: minimumEndAt,
+        })
+        const url = `/store/customers/me/subscriptions/${subscription.id}`
+
+        const refused = await api
+          .post(
+            `${url}/schedule-end`,
+            { planned_end_at: new Date(minimumEndAt.getTime() - 1).toISOString() },
+            store
+          )
+          .catch((error: { response: unknown }) => error.response)
+
+        expect(refused).toMatchObject({
+          status: 400,
+          data: {
+            type: "invalid_data",
+            message: "The end date can't be before the minimum subscription period ends",
+          },
+        })
+        expect(
+          (await subscriptions().retrieveSubscription(subscription.id)).planned_end_at
+        ).toBeNull()
+        expect(await logsOf(subscription.id, ActivityLogEventType.SUBSCRIPTION_END_SCHEDULED))
+          .toHaveLength(0)
+
+        const accepted = await api.post(
+          `${url}/schedule-end`,
+          { planned_end_at: minimumEndAt.toISOString() },
+          store
+        )
+        const list = await api.get("/store/customers/me/subscriptions", store)
+
+        const expected = {
+          planned_end_at: minimumEndAt.toISOString(),
+          minimum_end_at: minimumEndAt.toISOString(),
+        }
+        expect(accepted.status).toEqual(200)
+        expect(accepted.data.subscription).toMatchObject(expected)
+        expect(list.data.subscriptions).toEqual([expect.objectContaining(expected)])
+
+        const cleared = await api.post(`${url}/schedule-end`, { planned_end_at: null }, store)
+
+        expect(cleared.status).toEqual(200)
+        expect(cleared.data.subscription).toMatchObject({
+          planned_end_at: null,
+          minimum_end_at: minimumEndAt.toISOString(),
+        })
+      })
+
+      it("lets an admin schedule an end before the minimum period ends, which the owner can resend but not move within it", async () => {
+        const container = getContainer()
+        const headers = await createAdminAuthHeaders(container)
+        const customerId = `cus_end_minimum_admin_${Date.now()}`
+        const store = { headers: await createStoreCustomerHeaders(container, customerId) }
+        const subscription = await seedWithUpcomingCycle(container, {
+          reference: "SUB-END-MIN-002",
+          customer_id: customerId,
+          next_renewal_at: inDays(5),
+        })
+        const minimumEndAt = inDays(60)
+        await subscriptions().updateSubscriptions({
+          id: subscription.id,
+          minimum_end_at: minimumEndAt,
+        })
+        const plannedEndAt = inDays(30)
+        const url = `/store/customers/me/subscriptions/${subscription.id}/schedule-end`
+
+        const response = await api.post(
+          `/admin/subscriptions/${subscription.id}/schedule-end`,
+          { planned_end_at: plannedEndAt.toISOString() },
+          { headers }
+        )
+
+        expect(response.status).toEqual(200)
+        expect(response.data.subscription).toMatchObject({
+          planned_end_at: plannedEndAt.toISOString(),
+          minimum_end_at: minimumEndAt.toISOString(),
+        })
+
+        const resent = await api.post(url, { planned_end_at: plannedEndAt.toISOString() }, store)
+
+        expect(resent.status).toEqual(200)
+        expect(resent.data.subscription).toMatchObject({
+          planned_end_at: plannedEndAt.toISOString(),
+        })
+
+        const moved = await api
+          .post(url, { planned_end_at: inDays(31).toISOString() }, store)
+          .catch((error: { response: unknown }) => error.response)
+
+        expect(moved).toMatchObject({
+          status: 400,
+          data: { message: "The end date can't be before the minimum subscription period ends" },
+        })
+        expect(
+          (await subscriptions().retrieveSubscription(subscription.id)).planned_end_at
+        ).toEqual(plannedEndAt)
+        expect(await logsOf(subscription.id, ActivityLogEventType.SUBSCRIPTION_END_SCHEDULED))
+          .toEqual([expect.objectContaining({ metadata: expect.objectContaining({ source: "admin" }) })])
+      })
+    })
+
     describe("renewal guard", () => {
       it("still renews a cycle scheduled before the planned end, even once the end has passed", async () => {
         const container = getContainer()

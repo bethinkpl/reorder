@@ -43,6 +43,7 @@ Rules:
 - mixed cart is not supported in MVP
 - subscription checkout currently supports exactly `1` subscription line item with quantity `1`
 - mixed cart or missing subscription item returns `400`
+- an offer whose minimum cycles add up to more than 10 years for the chosen frequency returns `400` before the order is created
 - standard Medusa cart completion for one-time checkout stays unchanged
 - route is idempotent after cart completion: if the created order is already linked to a subscription, the existing subscription is returned
 

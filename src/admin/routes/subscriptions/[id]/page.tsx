@@ -619,6 +619,10 @@ const SubscriptionDetailPage = () => {
   const canSchedulePlanChange = scheduleableStatuses.has(subscription.status)
   const canScheduleEnd = scheduleableStatuses.has(subscription.status)
   const canClearPlannedEnd = canScheduleEnd && Boolean(subscription.planned_end_at)
+  const isMinimumPeriodRunning = Boolean(
+    subscription.minimum_end_at &&
+    new Date(subscription.minimum_end_at).getTime() > Date.now()
+  )
   const canPause = subscription.status === SubscriptionAdminStatus.ACTIVE
   const canResume = subscription.status === SubscriptionAdminStatus.PAUSED
   const canCancel = subscription.status !== SubscriptionAdminStatus.CANCELLED
@@ -905,6 +909,14 @@ const SubscriptionDetailPage = () => {
                   label="Last renewal"
                   value={formatDateTime(subscription.last_renewal_at)}
                 />
+                {subscription.minimum_end_at
+                  ? (
+                      <DetailRow
+                        label="Minimum period until"
+                        value={formatDateTime(subscription.minimum_end_at)}
+                      />
+                    )
+                  : null}
                 {subscription.planned_end
                   ? (
                       <>
@@ -1764,6 +1776,13 @@ const SubscriptionDetailPage = () => {
                   Renewals scheduled before this moment are still charged. Nothing is charged
                   from this moment on, and access already granted stays.
                 </Text>
+                {isMinimumPeriodRunning
+                  ? (
+                      <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                        {`The minimum period runs until ${formatDateTime(subscription.minimum_end_at)}. The customer can't choose an earlier end, but an earlier end set here applies.`}
+                      </Text>
+                    )
+                  : null}
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="planned-end-reason">Reason</Label>

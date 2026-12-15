@@ -274,6 +274,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "minimum_end_at": {
+          "name": "minimum_end_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "skip_next_cycle": {
           "name": "skip_next_cycle",
           "type": "boolean",

@@ -365,6 +365,7 @@ This endpoint currently behaves as a create-or-upsert mutation:
 - `allowed_frequencies` must contain at least one positive integer cadence.
 - `discounts` are optional.
 - `rules` are optional.
+- `rules.minimum_cycles` is optional, a positive integer or `null`. A subscription bought while it is set gets a `minimum_end_at` at the end of its last required paid period, and its owner can't schedule an end before that date (the admin can). For every allowed frequency, that date, counted from checkout with any trial, can't be more than 10 years ahead. Changing it later doesn't affect subscriptions already bought.
 - `metadata` is optional.
 
 ### Success Response
@@ -395,6 +396,8 @@ Response shape:
   Invalid discount range.
 - `400 invalid_data`
   Invalid trial configuration.
+- `400 invalid_data`
+  `rules.minimum_cycles` makes the minimum period longer than 10 years for an allowed frequency.
 - `409 conflict`
   Conflicting override configuration caused by an inconsistent persisted state, such as multiple source records for one target.
 

@@ -24,6 +24,7 @@ const Subscription = model
     cancelled_at: model.dateTime().nullable(),
     cancel_effective_at: model.dateTime().nullable(),
     planned_end_at: model.dateTime().nullable(),
+    minimum_end_at: model.dateTime().nullable(),
     skip_next_cycle: model.boolean().default(false),
     is_trial: model.boolean().default(false),
     trial_ends_at: model.dateTime().nullable(),

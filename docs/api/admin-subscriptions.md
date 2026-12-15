@@ -217,6 +217,7 @@ Shape:
     "paused_at": null,
     "cancelled_at": null,
     "last_renewal_at": "2026-03-15T10:00:00.000Z",
+    "minimum_end_at": null,
     "shipping_address": {
       "first_name": "Jane",
       "last_name": "Doe",
@@ -469,7 +470,8 @@ Validation:
 Rules:
 - The subscription must be `active`, `past_due` or `paused`.
 - `planned_end_at` must be in the future and at most 10 years ahead.
-- Sending the current value again changes nothing and logs nothing.
+- Store route only: `planned_end_at` can't be before the subscription's `minimum_end_at`. The admin route accepts an earlier end. Clearing is always allowed.
+- Sending the current value again changes nothing, logs nothing and skips the date rules above, so an owner can resend an end an admin set before `minimum_end_at`.
 
 ### Success Response
 
@@ -481,6 +483,7 @@ Response:
   - `planned_end_at`
   - `planned_end: { planned_end_at, last_charge_at, access_ends_at } | null`, a projection from `next_renewal_at` and the cadence. It is `null` without a planned end or once the subscription has ended; `last_charge_at` and `access_ends_at` are `null` while the subscription is paused.
   - `effective_next_renewal_at: null` when the planned end blocks the next renewal
+  - `minimum_end_at`, the end of the minimum period (also in the store list and detail), or `null` without one. It is set at checkout from the offer's `rules.minimum_cycles`: the first renewal date advanced by `minimum_cycles - 1` periods, which is the end of the last required paid period. Later edits to the offer don't change it.
 
 Activity log:
 - `subscription.end_scheduled` or `subscription.end_cleared`, with `metadata.source` set to `admin` or `store`
@@ -488,7 +491,7 @@ Activity log:
 ### Common Errors
 
 - `400 invalid_data`
-  Invalid body ("Invalid ISO datetime" for a date without `Z` or an offset), a past `planned_end_at` ("The end date must be in the future"), or one more than 10 years ahead ("The end date can't be more than 10 years ahead").
+  Invalid body ("Invalid ISO datetime" for a date without `Z` or an offset), a past `planned_end_at` ("The end date must be in the future"), one more than 10 years ahead ("The end date can't be more than 10 years ahead"), or, on the store route, one before `minimum_end_at` ("The end date can't be before the minimum subscription period ends").
 - `404 not_found`
   Subscription does not exist (store route: or belongs to another customer).
 - `409 conflict`

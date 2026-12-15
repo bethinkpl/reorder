@@ -5,6 +5,7 @@ import { SubscriptionStatus } from "../../modules/subscription/types"
 import { subscriptionErrors } from "../../modules/subscription/utils/errors"
 import {
   assertPlannedEndAtAcceptable,
+  assertPlannedEndAtNotBeforeMinimum,
   PLANNED_END_SCHEDULABLE_STATUSES,
 } from "../../modules/subscription/utils/planned-end"
 
@@ -24,6 +25,7 @@ export type ScheduledEndSubscriptionRecord = {
   customer_id: string
   status: SubscriptionStatus
   planned_end_at: Date | null
+  minimum_end_at: Date | null
   updated_at: Date
   customer_snapshot: {
     full_name?: string | null
@@ -72,10 +74,6 @@ export const scheduleSubscriptionEndStep = createStep(
       ? new Date(input.planned_end_at)
       : null
 
-    if (plannedEndAt) {
-      assertPlannedEndAtAcceptable(plannedEndAt, new Date())
-    }
-
     if (
       toTimeOrNull(subscription.planned_end_at) === toTimeOrNull(plannedEndAt)
     ) {
@@ -94,6 +92,17 @@ export const scheduleSubscriptionEndStep = createStep(
           planned_end_at: subscription.planned_end_at,
         }
       )
+    }
+
+    if (plannedEndAt) {
+      assertPlannedEndAtAcceptable(plannedEndAt, new Date())
+
+      if (input.source === "store") {
+        assertPlannedEndAtNotBeforeMinimum(
+          plannedEndAt,
+          subscription.minimum_end_at
+        )
+      }
     }
 
     const updated = (await subscriptionModuleService.updateSubscriptions({

@@ -205,7 +205,7 @@ The user can:
 ### Rules Section
 
 The rules area supports:
-- minimum cycles
+- minimum cycles: the customer of a subscription bought with it can't schedule an end before that many billing periods have passed (the admin can). It can't add up to more than 10 years for any of the offer's frequencies. Changing it later doesn't affect subscriptions already bought.
 - trial enabled / disabled
 - trial days
 - stacking policy

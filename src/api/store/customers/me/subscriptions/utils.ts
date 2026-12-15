@@ -46,6 +46,7 @@ type SubscriptionStoreListItem = {
   cancelled_at?: string | Date | null
   cancel_effective_at?: string | Date | null
   planned_end_at?: string | Date | null
+  minimum_end_at?: string | Date | null
   frequency_interval: "day" | "week" | "month" | "year"
   frequency_value: number
   skip_next_cycle: boolean
@@ -182,6 +183,7 @@ export async function listStoreCustomerSubscriptions(
       "cancelled_at",
       "cancel_effective_at",
       "planned_end_at",
+      "minimum_end_at",
       "frequency_interval",
       "frequency_value",
       "skip_next_cycle",
@@ -277,6 +279,7 @@ export async function listStoreCustomerSubscriptions(
           })
         ),
         planned_end_at: toIsoStringOrNull(subscription.planned_end_at),
+        minimum_end_at: toIsoStringOrNull(subscription.minimum_end_at),
         planned_end: projectPlannedEnd({
           status: subscription.status,
           planned_end_at: subscription.planned_end_at,
@@ -673,6 +676,7 @@ export async function getStoreSubscriptionDetailResponse(
         "cancelled_at",
         "cancel_effective_at",
         "planned_end_at",
+        "minimum_end_at",
         "product_snapshot",
         "shipping_address",
         "payment_context",
@@ -730,6 +734,7 @@ export async function getStoreSubscriptionDetailResponse(
         })
       ),
       planned_end_at: toIsoStringOrNull(subscription.planned_end_at),
+      minimum_end_at: toIsoStringOrNull(subscription.minimum_end_at),
       planned_end: projectPlannedEnd({
         status: subscription.status,
         planned_end_at: subscription.planned_end_at,

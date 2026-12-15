@@ -135,16 +135,33 @@ const baseColumns = [
     header: "Next renewal",
     enableSorting: true,
     sortLabel: "Next renewal",
-    cell: ({ getValue, row }) => (
-      <div className="flex flex-col">
-        <Text size="small" leading="compact" weight="plus">
-          {formatDateTime(row.original.effective_next_renewal_at ?? getValue())}
-        </Text>
-        <Text size="small" leading="compact" className="text-ui-fg-subtle">
-          {row.original.skip_next_cycle ? "Projected after skipped cycle" : "Scheduled"}
-        </Text>
-      </div>
-    ),
+    cell: ({ getValue, row }) => {
+      const plannedEnd = row.original.effective_next_renewal_at ? null : row.original.planned_end
+
+      if (plannedEnd) {
+        return (
+          <div className="flex flex-col">
+            <Text size="small" leading="compact" weight="plus">
+              None
+            </Text>
+            <Text size="small" leading="compact" className="text-ui-fg-subtle">
+              {`Ends ${formatDateTime(plannedEnd.planned_end_at)}`}
+            </Text>
+          </div>
+        )
+      }
+
+      return (
+        <div className="flex flex-col">
+          <Text size="small" leading="compact" weight="plus">
+            {formatDateTime(row.original.effective_next_renewal_at ?? getValue())}
+          </Text>
+          <Text size="small" leading="compact" className="text-ui-fg-subtle">
+            {row.original.skip_next_cycle ? "Projected after skipped cycle" : "Scheduled"}
+          </Text>
+        </div>
+      )
+    },
   }),
 ]
 

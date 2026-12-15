@@ -44,6 +44,7 @@ import {
   SubscriptionStatus,
 } from "../../modules/subscription/types"
 import { subscriptionErrors } from "../../modules/subscription/utils/errors"
+import { isRenewalBlockedByPlannedEnd } from "../../modules/subscription/utils/planned-end"
 import { startDunningWorkflow } from "../start-dunning"
 import { persistSubscriptionLogEvent } from "./create-subscription-log-event"
 import {
@@ -395,6 +396,15 @@ async function validateSubscriptionEligibility(
     throw renewalErrors.subscriptionNotEligible(
       subscription.id,
       `cancel is effective for renewal date '${cycle.scheduled_for.toISOString()}'`
+    )
+  }
+
+  if (
+    isRenewalBlockedByPlannedEnd(subscription.planned_end_at, cycle.scheduled_for)
+  ) {
+    throw renewalErrors.subscriptionNotEligible(
+      subscription.id,
+      `planned end is effective for renewal date '${cycle.scheduled_for.toISOString()}'`
     )
   }
 

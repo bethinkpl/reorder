@@ -39,6 +39,12 @@ export type SubscriptionAdminTrial = {
   trial_ends_at: string | null
 }
 
+export type SubscriptionAdminPlannedEnd = {
+  planned_end_at: string
+  last_charge_at: string | null
+  access_ends_at: string | null
+}
+
 export type SubscriptionAdminDiscount = {
   type: SubscriptionDiscountType
   value: number
@@ -95,6 +101,8 @@ export type SubscriptionAdminListItem = {
   frequency: SubscriptionAdminFrequency
   next_renewal_at: string | null
   effective_next_renewal_at: string | null
+  planned_end_at: string | null
+  planned_end: SubscriptionAdminPlannedEnd | null
   trial: SubscriptionAdminTrial
   discount: SubscriptionAdminDiscount | null
   skip_next_cycle: boolean
